@@ -1,0 +1,19 @@
+# Dependencies
+node_modules/
+
+# Supabase CLI local metadata
+supabase/.temp/
+
+# Zepp OS build artifacts
+dist/
+*.zab
+*.zpk
+
+# Environment files
+.env
+.env.*
+!.env.example
+
+# Logs & OS files
+*.log
+.DS_Store

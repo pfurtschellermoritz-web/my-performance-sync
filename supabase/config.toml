@@ -1,0 +1,2 @@
+[functions.sync-health-snapshot]
+verify_jwt = false
