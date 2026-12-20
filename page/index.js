@@ -1,8 +1,9 @@
+import { push } from '@zos/router'
 import { localStorage } from '@zos/storage'
 import { createWidget, prop, widget } from '@zos/ui'
 import { BasePage } from '@zeppos/zml/base-page'
 import * as Styles from 'zosLoader:./index.[pf].layout.js'
-import { BACKEND_STATUS, RPC_METHODS, SETTINGS_KEYS } from '../shared/protocol'
+import { BACKEND_STATUS, RPC_METHODS, SETTINGS_KEYS, SYNC_TRIGGERS } from '../shared/protocol'
 import { collectHealthSnapshot } from '../utils/health-collector'
 
 function pad2(num) {
@@ -219,6 +220,13 @@ Page(
         ].join('\n'),
       })
 
+      createWidget(widget.BUTTON, {
+        ...Styles.AUTOSYNC_BUTTON_STYLE,
+        click_func: () => {
+          push({ url: 'page/autosync' })
+        },
+      })
+
       createWidget(widget.FILL_RECT, Styles.BOTTOM_SPACER_STYLE)
 
       this.refreshLocalMetrics()
@@ -330,7 +338,7 @@ Page(
 
       this.request({
         method: RPC_METHODS.SYNC_HEALTH_SNAPSHOT,
-        params: snapshot,
+        params: { ...snapshot, syncTrigger: SYNC_TRIGGERS.MANUAL },
       })
         .then((res) => {
           this.state.isBusy = false

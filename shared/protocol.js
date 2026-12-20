@@ -15,6 +15,17 @@ export const SETTINGS_KEYS = {
   LAST_UPLOAD_ID: 'mps_last_upload_id',
 }
 
+// Hintergrund-Sync (Testversion, Schritt 1)
+export const AUTO_SYNC_SERVICE_PATH = 'app-service/auto_sync'
+
+export const SYNC_TRIGGERS = {
+  MANUAL: 'manual',
+  SERVICE_START: 'service_start',
+  ALARM_TEST: 'alarm_test',
+  ALARM_MORNING: 'alarm_morning',
+  ALARM_EVENING: 'alarm_evening',
+}
+
 export const BACKEND_STATUS = {
   IDLE: 'idle',
   UPLOADED: 'uploaded',

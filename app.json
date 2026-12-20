@@ -5,8 +5,8 @@
     "appName": "My Performance Sync",
     "appType": "app",
     "version": {
-      "code": 1,
-      "name": "1.0.0"
+      "code": 6,
+      "name": "1.1.4-test"
     },
     "icon": "icon.png",
     "vender": "zepp",
@@ -21,7 +21,9 @@
     "data:user.hd.stress",
     "data:user.hd.spo2",
     "data:user.hd.workout",
-    "device:os.local_storage"
+    "device:os.local_storage",
+    "device:os.bg_service",
+    "device:os.alarm"
   ],
   "runtime": {
     "apiVersion": {
@@ -35,7 +37,8 @@
       "module": {
         "page": {
           "pages": [
-            "page/index"
+            "page/index",
+            "page/autosync"
           ]
         },
         "app-side": {
@@ -43,6 +46,11 @@
         },
         "setting": {
           "path": "setting/index"
+        },
+        "app-service": {
+          "services": [
+            "app-service/auto_sync"
+          ]
         }
       },
       "platforms": [

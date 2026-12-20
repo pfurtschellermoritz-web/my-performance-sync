@@ -178,9 +178,22 @@ export const NOTES_TEXT_STYLE = {
   text_style: text_style.WRAP,
 }
 
+export const AUTOSYNC_BUTTON_STYLE = {
+  x: px(56),
+  y: px(1120),
+  w: px(368),
+  h: px(58),
+  radius: px(29),
+  normal_color: COLORS.SECONDARY,
+  press_color: COLORS.SECONDARY_PRESS,
+  color: COLORS.TEXT_PRIMARY,
+  text_size: px(21),
+  text: 'Auto-Sync testen',
+}
+
 export const BOTTOM_SPACER_STYLE = {
   x: px(0),
-  y: px(1120),
+  y: px(1192),
   w: px(480),
   h: px(70),
   color: 0x000000,
