@@ -5,8 +5,8 @@
     "appName": "My Performance Sync",
     "appType": "app",
     "version": {
-      "code": 6,
-      "name": "1.1.4-test"
+      "code": 7,
+      "name": "1.1.5-test"
     },
     "icon": "icon.png",
     "vender": "zepp",

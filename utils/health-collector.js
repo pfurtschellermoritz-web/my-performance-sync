@@ -215,8 +215,10 @@ function collectSleep() {
           else if (item.model === constants.LIGHT_STAGE) stageName = 'light'
           else if (item.model === constants.DEEP_STAGE) stageName = 'deep'
 
+          // Die Stopp-Minute gehört noch zur Phase (die nächste beginnt bei stop + 1),
+          // daher +1 – sonst fehlt pro Phase eine Minute (bis ~20 min pro Nacht).
           const durationMinutes =
-            item.stop >= item.start ? item.stop - item.start : 1440 - item.start + item.stop
+            (item.stop >= item.start ? item.stop - item.start : 1440 - item.start + item.stop) + 1
 
           if (stageName === 'wake') stageTotals.wakeMinutes += durationMinutes
           else if (stageName === 'rem') stageTotals.remMinutes += durationMinutes
