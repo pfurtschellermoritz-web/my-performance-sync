@@ -12,13 +12,14 @@ import { localStorage } from '@zos/storage'
 import * as zosTimer from '@zos/timer'
 import { BACKEND_STATUS, RPC_METHODS, SYNC_TRIGGERS } from '../shared/protocol'
 import { appendRunLog, nowLocalLabel } from '../shared/auto-sync-store'
+import { requestPhone } from '../shared/phone-request'
 import { collectHealthSnapshot } from '../utils/health-collector'
 
 // Timer wie in zml selbst aus @zos/timer, mit Rueckfall auf die globalen Funktionen.
 const setTimeout = (zosTimer && zosTimer.setTimeout) || globalThis.setTimeout
 const clearTimeout = (zosTimer && zosTimer.clearTimeout) || globalThis.clearTimeout
 
-const REQUEST_TIMEOUT_MS = 25000
+const REQUEST_TIMEOUT_MS = 40000
 const WATCHDOG_MS = 45000
 // Ein Lauf, der laenger als das ohne Abschluss haengt, gilt als verwaist.
 const STALE_RUN_MS = 60000
@@ -152,7 +153,11 @@ const serviceDefinition = {
       }
 
       writeProbe('sende an iPhone')
-      this.request({ method: RPC_METHODS.SYNC_HEALTH_SNAPSHOT, params: snapshot }, { timeout: REQUEST_TIMEOUT_MS }).then(
+      requestPhone(
+        this,
+        { method: RPC_METHODS.SYNC_HEALTH_SNAPSHOT, params: snapshot },
+        { totalMs: REQUEST_TIMEOUT_MS },
+      ).then(
         (res) => {
           const outcome = classifyResponse(res)
           this.finish(run, outcome.result, outcome.detail)

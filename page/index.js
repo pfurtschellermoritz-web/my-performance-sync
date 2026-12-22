@@ -4,7 +4,12 @@ import { createWidget, prop, widget } from '@zos/ui'
 import { BasePage } from '@zeppos/zml/base-page'
 import * as Styles from 'zosLoader:./index.[pf].layout.js'
 import { BACKEND_STATUS, RPC_METHODS, SETTINGS_KEYS, SYNC_TRIGGERS } from '../shared/protocol'
+import { requestPhone } from '../shared/phone-request'
 import { collectHealthSnapshot } from '../utils/health-collector'
+
+const PING_TOTAL_MS = 15000
+// Enthaelt bis zu 15 s Upload der Zepp-App plus einen zweiten Versuch
+const SYNC_TOTAL_MS = 40000
 
 function pad2(num) {
   return num < 10 ? `0${num}` : `${num}`
@@ -138,7 +143,8 @@ function formatError(error) {
 Page(
   BasePage({
     state: {
-      isBusy: false,
+      runId: 0,
+      busyUntil: 0,
       lastSnapshot: null,
       lastUploadAt: null,
       widgets: {},
@@ -272,19 +278,47 @@ Page(
       return snapshot
     },
 
+    // Startet einen Lauf und liefert seine Nummer, oder 0 wenn noch einer laeuft.
+    // Die Sperre hat ein Ablaufdatum: Selbst wenn ein Timer bei dunkler Uhr ausfaellt, geht Tippen danach wieder.
+    beginRun(totalMs) {
+      const now = Date.now()
+      if (now < this.state.busyUntil) {
+        return 0
+      }
+      this.state.busyUntil = now + totalMs + 1000
+      this.state.runId += 1
+      return this.state.runId
+    },
+
+    // false, wenn inzwischen ein neuerer Lauf gestartet oder die Seite geschlossen wurde.
+    endRun(runId) {
+      if (this.state.runId !== runId) {
+        return false
+      }
+      this.state.busyUntil = 0
+      return true
+    },
+
+    showRetry(runId, error) {
+      if (this.state.runId === runId) {
+        this.setStatus('Neuer Versuch...', error.message, Styles.COLORS.STATUS_BUSY)
+      }
+    },
+
     testConnection() {
-      if (this.state.isBusy) {
+      const runId = this.beginRun(PING_TOTAL_MS)
+      if (!runId) {
         return
       }
-      this.state.isBusy = true
       this.setStatus('Pruefe Verbindung...', 'Sende Ping an iPhone (Zepp-App)', Styles.COLORS.STATUS_BUSY)
 
-      this.request({
-        method: RPC_METHODS.PING,
-        params: {},
-      })
+      requestPhone(
+        this,
+        { method: RPC_METHODS.PING, params: {} },
+        { totalMs: PING_TOTAL_MS, onRetry: (error) => this.showRetry(runId, error) },
+      )
         .then((res) => {
-          this.state.isBusy = false
+          if (!this.endRun(runId)) return
           if (res && res.ok) {
             if (res.lastUploadAt) {
               this.updateLastUploadTime(res.lastUploadAt)
@@ -311,37 +345,48 @@ Page(
           }
         })
         .catch((error) => {
-          this.state.isBusy = false
+          if (!this.endRun(runId)) return
           this.setStatus(
             'Keine Verbindung',
-            `Zepp-App/BT pruefen: ${formatError(error)}`,
+            formatError(error),
             Styles.COLORS.STATUS_ERROR,
           )
         })
     },
 
     captureAndSendSnapshot() {
-      if (this.state.isBusy) {
+      const runId = this.beginRun(SYNC_TOTAL_MS)
+      if (!runId) {
         return
       }
-      this.state.isBusy = true
       this.setStatus('Erfasse Daten...', 'Lese Sensoren der Balance 2', Styles.COLORS.STATUS_BUSY)
 
-      const snapshot = collectHealthSnapshot()
-      this.state.lastSnapshot = snapshot
+      let snapshot
+      try {
+        snapshot = collectHealthSnapshot()
+        this.state.lastSnapshot = snapshot
 
-      if (this.state.widgets.metricsText) {
-        this.state.widgets.metricsText.setProperty(prop.TEXT, formatMetricsSummary(snapshot))
+        if (this.state.widgets.metricsText) {
+          this.state.widgets.metricsText.setProperty(prop.TEXT, formatMetricsSummary(snapshot))
+        }
+      } catch (error) {
+        this.endRun(runId)
+        this.setStatus('Sensorfehler', formatError(error), Styles.COLORS.STATUS_ERROR)
+        return
       }
 
       this.setStatus('Synchronisiere...', 'Sende an iPhone & Backend', Styles.COLORS.STATUS_BUSY)
 
-      this.request({
-        method: RPC_METHODS.SYNC_HEALTH_SNAPSHOT,
-        params: { ...snapshot, syncTrigger: SYNC_TRIGGERS.MANUAL },
-      })
+      requestPhone(
+        this,
+        {
+          method: RPC_METHODS.SYNC_HEALTH_SNAPSHOT,
+          params: { ...snapshot, syncTrigger: SYNC_TRIGGERS.MANUAL },
+        },
+        { totalMs: SYNC_TOTAL_MS, onRetry: (error) => this.showRetry(runId, error) },
+      )
         .then((res) => {
-          this.state.isBusy = false
+          if (!this.endRun(runId)) return
           if (!res || !res.ok) {
             this.setStatus(
               'Uebertragung fehlgeschl.',
@@ -392,16 +437,18 @@ Page(
           }
         })
         .catch((error) => {
-          this.state.isBusy = false
+          if (!this.endRun(runId)) return
           this.setStatus(
             'Uebertragung fehlgeschl.',
-            `BT/Zepp-App pruefen: ${formatError(error)}`,
+            formatError(error),
             Styles.COLORS.STATUS_ERROR,
           )
         })
     },
 
     onDestroy() {
+      // Spaete Antworten duerfen die geschlossene Seite nicht mehr anfassen.
+      this.state.runId += 1
       console.log('[MyPerformanceSync] page onDestroy')
     },
   }),
